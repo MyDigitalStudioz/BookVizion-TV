@@ -150,3 +150,39 @@ Closet stick only, `192.168.0.222:5555`, still running 1.0.1 (versionCode 2). Ke
 The new download code is inside the 1.0.2 APK. The stick is still running 1.0.1, whose Download button opens the URL in a browser. Installing 1.0.2 would have required `adb install`, which this test does not allow. The stick was left on 1.0.1, in the app.
 
 Prompts a person would have had to answer on this path: the "Open with Silk Browser" resolver (JUST ONCE or ALWAYS). Neither was pressed.
+
+## Continuation — 1.0.2 bootstrap and 1.0.3 self-update (2026-12-03)
+
+No shelf, engine, or Library change. `3D-Flip-BookVizon` main was not touched. The keystore stayed in place and is not in the repo.
+
+### Bootstrap
+
+`adb install -r` of the v1.0.2 release APK was authorized this once, on `192.168.0.222:5555` only. Success. dumpsys: versionCode 3, versionName 1.0.2. Menu opened settings. About read BookVizion 1.0.2. Full was focused.
+
+### Version 1.0.3
+
+Version bump only. versionName `1.0.3`, versionCode `4`. Commit `df0c3fc`, tag `v1.0.3`. Same JDK 21, SDK, Gradle 8.13, and in-place lab signer (certificate SHA-256 `f6a9e8dd2543f6a88e00468ac160bf8ab316e1e3d4eb8640d47e775772ecdac8`).
+
+- APK on the release: `dist/BookVizion-TV-1.0.3.apk`, 660666 bytes, SHA-256 `7DF662D3102C508360467541DF81CEF50E4713ED168D85D460CD3C0928F99A18`.
+- `version.json` on `main`: `latestVersionCode` 4, apkUrl `https://github.com/MyDigitalStudioz/BookVizion-TV/releases/download/v1.0.3/BookVizion-TV-1.0.3.apk`.
+- Release: https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.3
+
+### Stick proof — installed from inside 1.0.2
+
+The stick was on 1.0.2. No `adb install` of 1.0.3. Key events only.
+
+- Down, Down, Select on Check for updates. The panel said "Version 4 is available." and focused Download update.
+- Select on Download update did not open a browser. The download finished inside the app, and Fire OS opened My Fire TV → Developer options with the row "Install unknown apps" focused. The side text read: "Turning on this setting enables you to install apps from unknown sources on your device. Be aware that installing or using apps from unknown sources may make your device and personal data more vulnerable to security risks or damage."
+- Select opened the Install unknown apps list. BookVizion was focused and OFF. The side text read: "Allow BookVizion to install other applications that are not from Appstore. Turn this option ON only if you install apps from reliable sources as a developer."
+- Select turned BookVizion ON.
+- Back returned to Developer options. Back returned to the app.
+- The system then showed "Open with". The list was Explore, Package installer, Open in…, Ultimate File Manager Pro, with JUST ONCE and ALWAYS. The highlight started on Explore.
+- Down highlighted Package installer. Select stayed on that dialog. Three more Downs moved past Open in… and Ultimate File Manager Pro and focused JUST ONCE. Select opened the package installer.
+- The installer said: "Do you want to install an update to this application? Your existing data will not be lost. It does not require any special access." Focus started on the message. Down focused CANCEL. Right focused INSTALL. Select installed it.
+- The next screen said "App installed." DONE was focused, with OPEN beside it. Right, then Select on OPEN, returned to the app.
+- Menu opened settings. About read BookVizion 1.0.3. dumpsys: versionCode 4, versionName 1.0.3.
+- Down, Down, Select on Check for updates: "You're up to date."
+
+The stick was left in the app, on 1.0.3, with that panel open.
+
+Presses Lois answers on a first self-update, in order: Check for updates, Download update, Install unknown apps, BookVizion OFF → ON, Back, Back, Down onto Package installer, Select, Down until JUST ONCE, Select, Down onto CANCEL, Right onto INSTALL, Select, Right onto OPEN, Select. A later update skips the unknown-apps screens, because that grant is now ON. The Open with choice was JUST ONCE, so that resolver can appear again.
