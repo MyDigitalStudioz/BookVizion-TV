@@ -19,7 +19,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -41,11 +40,28 @@ public class MainActivity extends android.app.Activity {
 
     private WebView webView;
     private View gear;
+    private View loadingVeil;
     private String remoteJs = "";
     private Dialog settingsDialog;
-    private boolean applyingChannel;
+    private boolean coverLoad;
+    private int paintTries;
     private String pendingApkUrl = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable paintPoll = new Runnable() {
+        @Override
+        public void run() {
+            if (!coverLoad) return;
+            act("painted", value -> {
+                if ("yes".equals(unquote(value))) {
+                    hideVeil();
+                } else if (paintTries++ < 40) {
+                    handler.postDelayed(paintPoll, 250);
+                } else {
+                    hideVeil();
+                }
+            });
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,11 +71,12 @@ public class MainActivity extends android.app.Activity {
         hideSystemUi();
         webView = findViewById(R.id.web);
         gear = findViewById(R.id.gear);
+        loadingVeil = findViewById(R.id.loadingVeil);
         remoteJs = readAsset("remote.js");
         configureWebView();
         gear.setOnClickListener(v -> openSettings());
         gear.setOnFocusChangeListener((v, hasFocus) -> v.setAlpha(hasFocus ? 1f : 0.72f));
-        webView.loadUrl(channelUrl());
+        beginCoveredLoad(this::loadChannel);
     }
 
     private void configureWebView() {
@@ -80,9 +97,20 @@ public class MainActivity extends android.app.Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (coverLoad) {
+                    loadingVeil.setVisibility(View.VISIBLE);
+                    handler.removeCallbacks(paintPoll);
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 act("mode", value -> Log.i(TAG, "reader " + unquote(value)));
-                webView.requestFocus();
+                if (coverLoad) schedulePaintPoll();
+                else if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
+                    webView.requestFocus();
+                }
             }
         });
     }
@@ -116,42 +144,96 @@ public class MainActivity extends android.app.Activity {
         webView.loadUrl(channelUrl());
     }
 
+    private void chooseChannel(String next) {
+        prefs().edit().putString(KEY_CHANNEL, next).apply();
+        if (settingsDialog != null) settingsDialog.dismiss();
+        beginCoveredLoad(this::loadChannel);
+    }
+
     private void act(String name, android.webkit.ValueCallback<String> callback) {
         webView.evaluateJavascript(remoteJs + ";window.__bvAct('" + name + "')", callback);
     }
 
+    private void showVeil() {
+        coverLoad = true;
+        paintTries = 0;
+        loadingVeil.setVisibility(View.VISIBLE);
+        loadingVeil.bringToFront();
+        gear.bringToFront();
+    }
+
+    private void hideVeil() {
+        coverLoad = false;
+        handler.removeCallbacks(paintPoll);
+        loadingVeil.setVisibility(View.GONE);
+        if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
+            webView.requestFocus();
+        }
+    }
+
+    private void schedulePaintPoll() {
+        handler.removeCallbacks(paintPoll);
+        handler.post(paintPoll);
+    }
+
+    private void beginCoveredLoad(Runnable load) {
+        showVeil();
+        handler.removeCallbacks(paintPoll);
+        load.run();
+    }
+
+    private boolean isSelectKey(int code) {
+        return code == KeyEvent.KEYCODE_DPAD_CENTER
+                || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                || code == KeyEvent.KEYCODE_BUTTON_A
+                || code == KeyEvent.KEYCODE_BUTTON_SELECT;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (code == KeyEvent.KEYCODE_MENU) {
+            if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return true;
+            openSettings();
+            return true;
+        }
         if (settingsDialog != null && settingsDialog.isShowing()) {
+            if (settingsDialog.dispatchKeyEvent(event)) return true;
             return super.dispatchKeyEvent(event);
         }
-        int code = event.getKeyCode();
         boolean remote = code == KeyEvent.KEYCODE_DPAD_LEFT
                 || code == KeyEvent.KEYCODE_DPAD_RIGHT
                 || code == KeyEvent.KEYCODE_DPAD_UP
+                || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_DPAD_CENTER
                 || code == KeyEvent.KEYCODE_ENTER
                 || code == KeyEvent.KEYCODE_NUMPAD_ENTER
                 || code == KeyEvent.KEYCODE_BUTTON_A
                 || code == KeyEvent.KEYCODE_BUTTON_SELECT
-                || code == KeyEvent.KEYCODE_BACK
-                || code == KeyEvent.KEYCODE_MENU;
+                || code == KeyEvent.KEYCODE_BACK;
         if (!remote) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return true;
         if (gear.hasFocus()) {
-            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
-                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A) {
+            if (isSelectKey(code)) {
                 openSettings();
                 return true;
             }
             if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_BACK) {
                 webView.requestFocus();
+                act("paint", value -> Log.i(TAG, "shelf " + unquote(value)));
                 return true;
             }
-            return super.dispatchKeyEvent(event);
+            return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_MENU) {
-            gear.requestFocus();
+        if (code == KeyEvent.KEYCODE_DPAD_UP) {
+            act("up", value -> {
+                if ("edge-up".equals(unquote(value))) gear.requestFocus();
+            });
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+            act("down", value -> Log.i(TAG, "key down " + unquote(value)));
             return true;
         }
         if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -164,9 +246,7 @@ public class MainActivity extends android.app.Activity {
             logModeSoon();
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
-                || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A
-                || code == KeyEvent.KEYCODE_BUTTON_SELECT) {
+        if (isSelectKey(code)) {
             act("select", value -> Log.i(TAG, "key select " + unquote(value)));
             return true;
         }
@@ -183,7 +263,7 @@ public class MainActivity extends android.app.Activity {
 
     private void onRemoteBack() {
         if (!isOnChannel()) {
-            loadChannel();
+            beginCoveredLoad(this::loadChannel);
             return;
         }
         act("back", value -> {
@@ -199,31 +279,42 @@ public class MainActivity extends android.app.Activity {
         Dialog dialog = new Dialog(this);
         dialog.setContentView(R.layout.dialog_settings);
         dialog.setCancelable(true);
-        RadioGroup group = dialog.findViewById(R.id.channelGroup);
         RadioButton stable = dialog.findViewById(R.id.channelStable);
         RadioButton full = dialog.findViewById(R.id.channelFull);
+        Button refresh = dialog.findViewById(R.id.refreshBtn);
+        Button update = dialog.findViewById(R.id.updateBtn);
         TextView status = dialog.findViewById(R.id.updateStatus);
         TextView about = dialog.findViewById(R.id.aboutText);
         Button download = dialog.findViewById(R.id.downloadBtn);
         about.setText("BookVizion " + versionName());
-        applyingChannel = true;
         if ("full".equals(prefs().getString(KEY_CHANNEL, "stable"))) full.setChecked(true);
         else stable.setChecked(true);
-        applyingChannel = false;
-        group.setOnCheckedChangeListener((g, checkedId) -> {
-            if (applyingChannel) return;
-            String next = checkedId == R.id.channelFull ? "full" : "stable";
-            if (next.equals(prefs().getString(KEY_CHANNEL, "stable"))) return;
-            prefs().edit().putString(KEY_CHANNEL, next).apply();
+        View.OnKeyListener moveFocus = (v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return false;
+            int dir = 0;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) dir = View.FOCUS_DOWN;
+            else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) dir = View.FOCUS_UP;
+            else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+            else return false;
+            View next = v.focusSearch(dir);
+            if (next != null && next != v) next.requestFocus();
+            return true;
+        };
+        stable.setOnKeyListener(moveFocus);
+        full.setOnKeyListener(moveFocus);
+        refresh.setOnKeyListener(moveFocus);
+        update.setOnKeyListener(moveFocus);
+        download.setOnKeyListener(moveFocus);
+        stable.setOnClickListener(v -> chooseChannel("stable"));
+        full.setOnClickListener(v -> chooseChannel("full"));
+        refresh.setOnClickListener(v -> {
             dialog.dismiss();
-            loadChannel();
+            beginCoveredLoad(() -> {
+                webView.clearCache(true);
+                webView.reload();
+            });
         });
-        dialog.findViewById(R.id.refreshBtn).setOnClickListener(v -> {
-            webView.clearCache(true);
-            webView.reload();
-            dialog.dismiss();
-        });
-        dialog.findViewById(R.id.updateBtn).setOnClickListener(v -> checkForUpdates(status, download));
+        update.setOnClickListener(v -> checkForUpdates(status, download));
         download.setOnClickListener(v -> {
             if (pendingApkUrl == null || pendingApkUrl.isEmpty()) return;
             try {
@@ -246,9 +337,11 @@ public class MainActivity extends android.app.Activity {
         new Thread(() -> {
             try {
                 HttpURLConnection connection = (HttpURLConnection) new URL(VERSION_URL).openConnection();
+                connection.setUseCaches(false);
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(8000);
                 connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("Cache-Control", "no-cache");
                 int code = connection.getResponseCode();
                 InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
                 String body = readStream(stream);

@@ -32,6 +32,11 @@
             android:id="@+id/channelStable"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/tv_focus"
+            android:focusable="true"
+            android:nextFocusDown="@id/channelFull"
+            android:nextFocusUp="@id/channelStable"
+            android:padding="8dp"
             android:text="Stable"
             android:textColor="@color/gear_ink"
             android:textSize="18sp" />
@@ -40,6 +45,11 @@
             android:id="@+id/channelFull"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/tv_focus"
+            android:focusable="true"
+            android:nextFocusDown="@id/refreshBtn"
+            android:nextFocusUp="@id/channelStable"
+            android:padding="8dp"
             android:text="Full"
             android:textColor="@color/gear_ink"
             android:textSize="18sp" />
@@ -49,13 +59,22 @@
         android:id="@+id/refreshBtn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Refresh content" />
+        android:background="@drawable/tv_focus"
+        android:focusable="true"
+        android:nextFocusDown="@id/updateBtn"
+        android:nextFocusUp="@id/channelFull"
+        android:text="Refresh content"
+        android:textColor="@color/gear_ink" />
 
     <Button
         android:id="@+id/updateBtn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Check for updates" />
+        android:background="@drawable/tv_focus"
+        android:focusable="true"
+        android:nextFocusUp="@id/refreshBtn"
+        android:text="Check for updates"
+        android:textColor="@color/gear_ink" />
 
     <TextView
         android:id="@+id/updateStatus"
@@ -70,7 +89,11 @@
         android:id="@+id/downloadBtn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/tv_focus"
+        android:focusable="true"
+        android:nextFocusUp="@id/updateBtn"
         android:text="Download update"
+        android:textColor="@color/gear_ink"
         android:visibility="gone" />
 
     <TextView

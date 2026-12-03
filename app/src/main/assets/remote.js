@@ -2,6 +2,17 @@ window.__bvIdx = window.__bvIdx || 0;
 window.__bvAct = function (act) {
   var shelf = document.getElementById("shelf");
   var shelfOpen = !!(shelf && !shelf.hidden);
+  if (act === "painted") {
+    if (!shelfOpen) return "no";
+    var row = document.querySelector("#shelfRows .shelfRow");
+    if (!row) return "no";
+    var box = row.getBoundingClientRect();
+    if (box.height < 8 || box.width < 8) return "no";
+    return "yes";
+  }
+  if (window.__bvShelfSpatial && (act === "up" || act === "down" || act === "paint" || (shelfOpen && (act === "left" || act === "right" || act === "select")))) {
+    return window.__bvShelfSpatial(act);
+  }
   function tiles() {
     return Array.prototype.slice.call(document.querySelectorAll("#shelfRows .sbookOpen"));
   }
@@ -54,5 +65,6 @@ window.__bvAct = function (act) {
     var sheets = document.querySelectorAll("#sheetStack .sheet").length;
     return (pick ? pick.value : "") + "|" + (label ? label.textContent : "") + "|sheets=" + sheets + "|perspective=" + persp;
   }
+  if (act === "up") return "edge-up";
   return "noop";
 };
