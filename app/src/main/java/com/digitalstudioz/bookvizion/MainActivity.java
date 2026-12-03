@@ -2,6 +2,7 @@ package com.digitalstudioz.bookvizion;
 
 import android.app.Dialog;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -44,6 +45,7 @@ public class MainActivity extends android.app.Activity {
     private static final String STABLE = "https://mydigitalstudioz.github.io/3D-Flip-BookVizon/";
     private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/";
     private static final String VERSION_URL = "https://raw.githubusercontent.com/MyDigitalStudioz/BookVizion-TV/main/version.json";
+    private static final String INSTALLER_PACKAGE = "com.android.packageinstaller";
 
     private WebView webView;
     private View gear;
@@ -447,12 +449,18 @@ public class MainActivity extends android.app.Activity {
             Uri uri = UpdateFileProvider.uri();
             Intent install = new Intent(Intent.ACTION_VIEW);
             install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addCategory(Intent.CATEGORY_DEFAULT);
             install.setClipData(ClipData.newRawUri("", uri));
             install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            install.setPackage(INSTALLER_PACKAGE);
             ResolveInfo info = getPackageManager().resolveActivity(install, 0);
-            if (info != null && info.activityInfo != null) {
-                grantUriPermission(info.activityInfo.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (info != null && info.activityInfo != null
+                    && INSTALLER_PACKAGE.equals(info.activityInfo.packageName)) {
+                install.setComponent(new ComponentName(info.activityInfo.packageName, info.activityInfo.name));
+            } else {
+                install.setComponent(new ComponentName(INSTALLER_PACKAGE, INSTALLER_PACKAGE + ".InstallStart"));
             }
+            grantUriPermission(INSTALLER_PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(install);
             if (status != null) status.setText("Confirm the install on the next screen.");
         } catch (Exception err) {

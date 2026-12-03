@@ -12,6 +12,7 @@
         <intent>
             <action android:name="android.intent.action.INSTALL_PACKAGE" />
         </intent>
+        <package android:name="com.android.packageinstaller" />
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
