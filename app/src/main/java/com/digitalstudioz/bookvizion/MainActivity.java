@@ -1,14 +1,18 @@
 package com.digitalstudioz.bookvizion;
 
 import android.app.Dialog;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
@@ -24,8 +28,11 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +53,10 @@ public class MainActivity extends android.app.Activity {
     private boolean coverLoad;
     private int paintTries;
     private String pendingApkUrl = "";
+    private File pendingApkFile;
+    private TextView updateStatusView;
+    private boolean downloading;
+    private boolean resumeInstall;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable paintPoll = new Runnable() {
         @Override
@@ -315,14 +326,8 @@ public class MainActivity extends android.app.Activity {
             });
         });
         update.setOnClickListener(v -> checkForUpdates(status, download));
-        download.setOnClickListener(v -> {
-            if (pendingApkUrl == null || pendingApkUrl.isEmpty()) return;
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pendingApkUrl)));
-            } catch (Exception err) {
-                status.setText("Couldn't open the update.");
-            }
-        });
+        updateStatusView = status;
+        download.setOnClickListener(v -> startUpdateDownload(status, download));
         settingsDialog = dialog;
         dialog.setOnDismissListener(d -> settingsDialog = null);
         dialog.show();
@@ -364,6 +369,105 @@ public class MainActivity extends android.app.Activity {
                 runOnUiThread(() -> status.setText("Couldn't check for updates."));
             }
         }).start();
+    }
+
+    private void startUpdateDownload(TextView status, Button download) {
+        if (pendingApkUrl == null || pendingApkUrl.isEmpty() || downloading) return;
+        downloading = true;
+        download.setEnabled(false);
+        status.setText("Downloading…");
+        String url = pendingApkUrl;
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                File apk = UpdateFileProvider.file(this);
+                File parent = apk.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    throw new IllegalStateException("no update folder");
+                }
+                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setRequestProperty("User-Agent", "BookVizion-TV");
+                connection.setRequestProperty("Accept", "application/vnd.android.package-archive,*/*");
+                int code = connection.getResponseCode();
+                if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code);
+                try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);
+                }
+                if (apk.length() < 100000) throw new IllegalStateException("download too small");
+                runOnUiThread(() -> {
+                    downloading = false;
+                    download.setEnabled(true);
+                    pendingApkFile = apk;
+                    handToInstaller(apk, status);
+                });
+            } catch (Exception err) {
+                Log.w(TAG, "update download failed", err);
+                runOnUiThread(() -> {
+                    downloading = false;
+                    download.setEnabled(true);
+                    status.setText("Couldn't download the update.");
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
+    }
+
+    private boolean needsInstallPermission() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void handToInstaller(File apk, TextView status) {
+        pendingApkFile = apk;
+        if (needsInstallPermission()) {
+            resumeInstall = true;
+            if (status != null) status.setText("Allow BookVizion to install updates, then come back.");
+            try {
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(settings);
+            } catch (Exception err) {
+                resumeInstall = false;
+                Log.w(TAG, "install permission screen failed", err);
+                if (status != null) status.setText("Couldn't open install permission.");
+            }
+            return;
+        }
+        launchInstaller(apk, status);
+    }
+
+    private void launchInstaller(File apk, TextView status) {
+        try {
+            Uri uri = UpdateFileProvider.uri();
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.setClipData(ClipData.newRawUri("", uri));
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ResolveInfo info = getPackageManager().resolveActivity(install, 0);
+            if (info != null && info.activityInfo != null) {
+                grantUriPermission(info.activityInfo.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            startActivity(install);
+            if (status != null) status.setText("Confirm the install on the next screen.");
+        } catch (Exception err) {
+            Log.w(TAG, "installer failed", err);
+            if (status != null) status.setText("Couldn't open the installer.");
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!resumeInstall || pendingApkFile == null || !pendingApkFile.isFile()) return;
+        if (needsInstallPermission()) return;
+        resumeInstall = false;
+        launchInstaller(pendingApkFile, updateStatusView);
     }
 
     private int versionCode() {
