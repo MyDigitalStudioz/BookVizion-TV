@@ -186,3 +186,24 @@ The stick was on 1.0.2. No `adb install` of 1.0.3. Key events only.
 The stick was left in the app, on 1.0.3, with that panel open.
 
 Presses Lois answers on a first self-update, in order: Check for updates, Download update, Install unknown apps, BookVizion OFF → ON, Back, Back, Down onto Package installer, Select, Down until JUST ONCE, Select, Down onto CANCEL, Right onto INSTALL, Select, Right onto OPEN, Select. A later update skips the unknown-apps screens, because that grant is now ON. The Open with choice was JUST ONCE, so that resolver can appear again.
+
+## Continuation — 1.0.4 explicit installer (2026-12-03)
+
+Update delivery only. No shelf, engine, or Library change. `3D-Flip-BookVizon` main was not touched. The keystore stayed in place and is not in the repo.
+
+Repo `MyDigitalStudioz/BookVizion-TV`, commit `57dac92`, tag `v1.0.4`. versionName `1.0.4`, versionCode `5`. Same toolchain and in-place lab signer (certificate SHA-256 `f6a9e8dd2543f6a88e00468ac160bf8ab316e1e3d4eb8640d47e775772ecdac8`).
+
+- Download update still fetches the APK in the app. The hand-off is no longer a generic view. The intent names `com.android.packageinstaller` and its install activity (`InstallStart` when the package does not resolve). The manifest also declares that package so the explicit start is visible.
+- APK on the release: `dist/BookVizion-TV-1.0.4.apk`, 661110 bytes, SHA-256 `70EC66AF4F359DF4688EA38651F30B1BCBCFC0F7E505BECBEAADE5B5DC87A920`.
+- `version.json` on `main`: `latestVersionCode` 5, apkUrl `https://github.com/MyDigitalStudioz/BookVizion-TV/releases/download/v1.0.4/BookVizion-TV-1.0.4.apk`.
+- Release: https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.4
+
+### Stick test — stopped on the resolver
+
+Closet stick only, `192.168.0.222:5555`, still running 1.0.3 (versionCode 4). The unknown-apps grant for BookVizion was already ON. Key events only. No `adb install`.
+
+- Settings was already open. About read BookVizion 1.0.3. Select on Check for updates. The panel said "Version 5 is available." and focused Download update.
+- Select on Download update did not open the install confirmation. The system resolver came up: "Open with Package installer", buttons JUST ONCE and ALWAYS, plus "Use a different app" (Explore and Open in…). That is still the chooser.
+- Back dismissed the resolver. Neither button was pressed. The package installer never appeared. versionName stayed 1.0.3. The panel status read "Confirm the install on the next screen." which is the text 1.0.3 sets after it fires the generic view.
+
+The explicit installer intent is inside the 1.0.4 APK. The stick is still running 1.0.3, whose Download button opens a generic view, and that view is what raises the resolver. Installing 1.0.4 would have required `adb install`, which this test does not allow. The stick was left on 1.0.3, in the app, settings still open.
