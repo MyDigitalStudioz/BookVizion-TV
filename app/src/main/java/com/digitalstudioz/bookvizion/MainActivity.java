@@ -47,9 +47,22 @@ public class MainActivity extends android.app.Activity {
     private static final String VERSION_URL = "https://raw.githubusercontent.com/MyDigitalStudioz/BookVizion-TV/main/version.json";
     private static final String INSTALLER_PACKAGE = "com.android.packageinstaller";
 
+    private static final String EXIT_BRIDGE =
+            "(function(){"
+                    + "if(window.__bvExitBridge)return;"
+                    + "window.__bvExitBridge=1;"
+                    + "window.addEventListener('message',function(ev){"
+                    + "var d=ev&&ev.data;"
+                    + "if(!d||d.source!=='bookvizion-library'||d.type!=='bookvizion-exit')return;"
+                    + "try{if(window.BookVizionAndroid)window.BookVizionAndroid.exit();}catch(e){}"
+                    + "});"
+                    + "})();";
+
     private WebView webView;
     private View gear;
     private View loadingVeil;
+    private View offline;
+    private View offlineRetry;
     private String remoteJs = "";
     private Dialog settingsDialog;
     private boolean coverLoad;
@@ -59,6 +72,7 @@ public class MainActivity extends android.app.Activity {
     private TextView updateStatusView;
     private boolean downloading;
     private boolean resumeInstall;
+    private boolean mainFrameFailed;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable paintPoll = new Runnable() {
         @Override
@@ -85,8 +99,11 @@ public class MainActivity extends android.app.Activity {
         webView = findViewById(R.id.web);
         gear = findViewById(R.id.gear);
         loadingVeil = findViewById(R.id.loadingVeil);
+        offline = findViewById(R.id.offline);
+        offlineRetry = findViewById(R.id.offlineRetry);
         remoteJs = readAsset("remote.js");
         configureWebView();
+        offlineRetry.setOnClickListener(v -> retryChannel());
         gear.setOnClickListener(v -> openSettings());
         gear.setOnFocusChangeListener((v, hasFocus) -> v.setAlpha(hasFocus ? 1f : 0.72f));
         beginCoveredLoad(this::loadChannel);
@@ -101,6 +118,7 @@ public class MainActivity extends android.app.Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.addJavascriptInterface(new PageBridge(), "BookVizionAndroid");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -111,6 +129,7 @@ public class MainActivity extends android.app.Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                mainFrameFailed = false;
                 if (coverLoad) {
                     loadingVeil.setVisibility(View.VISIBLE);
                     handler.removeCallbacks(paintPoll);
@@ -118,7 +137,30 @@ public class MainActivity extends android.app.Activity {
             }
 
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request == null || !request.isForMainFrame()) return;
+                mainFrameFailed = true;
+                showOffline();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, android.webkit.WebResourceResponse errorResponse) {
+                if (request == null || !request.isForMainFrame() || errorResponse == null) return;
+                if (errorResponse.getStatusCode() < 400) return;
+                mainFrameFailed = true;
+                showOffline();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                installExitBridge();
+                if (mainFrameFailed) {
+                    coverLoad = false;
+                    handler.removeCallbacks(paintPoll);
+                    loadingVeil.setVisibility(View.GONE);
+                    return;
+                }
+                if (offline.getVisibility() == View.VISIBLE) hideOffline();
                 act("mode", value -> Log.i(TAG, "reader " + unquote(value)));
                 if (coverLoad) schedulePaintPoll();
                 else if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
@@ -179,6 +221,7 @@ public class MainActivity extends android.app.Activity {
         coverLoad = false;
         handler.removeCallbacks(paintPoll);
         loadingVeil.setVisibility(View.GONE);
+        if (offline.getVisibility() == View.VISIBLE) return;
         if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
             webView.requestFocus();
         }
@@ -208,8 +251,18 @@ public class MainActivity extends android.app.Activity {
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_MENU) {
             if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return true;
-            openSettings();
+            if (offline.getVisibility() != View.VISIBLE && libraryPage()) openPageSettings();
+            else openSettings();
             return true;
+        }
+        if (offline.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_BACK
+                    && event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getRepeatCount() == 0) {
+                finish();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
         }
         if (settingsDialog != null && settingsDialog.isShowing()) {
             if (settingsDialog.dispatchKeyEvent(event)) return true;
@@ -226,6 +279,12 @@ public class MainActivity extends android.app.Activity {
                 || code == KeyEvent.KEYCODE_BUTTON_SELECT
                 || code == KeyEvent.KEYCODE_BACK;
         if (!remote) return super.dispatchKeyEvent(event);
+        if (libraryPage() && !gear.hasFocus() && pageKeyName(code) != null) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP) {
+                dispatchPageKey(event);
+            }
+            return true;
+        }
         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return true;
         if (gear.hasFocus()) {
             if (isSelectKey(code)) {
@@ -268,6 +327,79 @@ public class MainActivity extends android.app.Activity {
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    private boolean libraryPage() {
+        String url = webView.getUrl();
+        if (url == null) return false;
+        Uri here = Uri.parse(url);
+        Uri home = Uri.parse(FULL);
+        if (here.getHost() == null || home.getHost() == null) return false;
+        return here.getHost().equalsIgnoreCase(home.getHost())
+                && normPath(here.getPath()).equals(normPath(home.getPath()));
+    }
+
+    private static String pageKeyName(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return "ArrowUp";
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return "ArrowDown";
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return "ArrowLeft";
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return "ArrowRight";
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_BUTTON_SELECT:
+                return "Enter";
+            default:
+                return null;
+        }
+    }
+
+    private void dispatchPageKey(KeyEvent event) {
+        String key = pageKeyName(event.getKeyCode());
+        if (key == null) return;
+        String type = event.getAction() == KeyEvent.ACTION_UP ? "keyup" : "keydown";
+        boolean repeat = event.getRepeatCount() > 0;
+        webView.evaluateJavascript(
+                "(function(){var ev;try{ev=new KeyboardEvent('" + type + "',{key:'" + key
+                        + "',bubbles:true,cancelable:true,repeat:" + repeat + "});}"
+                        + "catch(e){ev=new KeyboardEvent('" + type + "',{key:'" + key
+                        + "',bubbles:true,cancelable:true});}"
+                        + "document.dispatchEvent(ev);})()",
+                null);
+    }
+
+    private void openPageSettings() {
+        webView.requestFocus();
+        webView.evaluateJavascript("window.dispatchEvent(new Event('bookvizion-menu'))", null);
+    }
+
+    private void installExitBridge() {
+        webView.evaluateJavascript(EXIT_BRIDGE, null);
+    }
+
+    private void showOffline() {
+        coverLoad = false;
+        handler.removeCallbacks(paintPoll);
+        loadingVeil.setVisibility(View.GONE);
+        offline.setVisibility(View.VISIBLE);
+        offline.bringToFront();
+        gear.bringToFront();
+        offlineRetry.requestFocus();
+    }
+
+    private void hideOffline() {
+        offline.setVisibility(View.GONE);
+    }
+
+    private void retryChannel() {
+        hideOffline();
+        beginCoveredLoad(this::loadChannel);
     }
 
     private void logModeSoon() {
@@ -537,5 +669,14 @@ public class MainActivity extends android.app.Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUi();
+    }
+
+    private final class PageBridge {
+        @android.webkit.JavascriptInterface
+        public void exit() {
+            runOnUiThread(() -> {
+                if (!isFinishing()) finish();
+            });
+        }
     }
 }

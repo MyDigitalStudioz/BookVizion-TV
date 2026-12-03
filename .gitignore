@@ -11,3 +11,4 @@ captures/
 *.iml
 .idea/
 .DS_Store
+notes/wrapper-caps-*/
