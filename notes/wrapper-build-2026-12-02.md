@@ -85,3 +85,44 @@ Screenshots (not committed):
 - `08-updates.png` — settings, Full selected, "You're up to date."
 
 The stick was left on the Fire TV home. The app was not uninstalled.
+
+## Continuation — 1.0.1 remote pass (2026-12-03)
+
+Closet stick only: `192.168.0.222:5555` (AFTSSS / sheldonp). Every check was a key event. No coordinate taps.
+
+### Shelf focus (engine + Full channel)
+
+`3D-Flip-BookVizon` `bookvizion-app-v1` is `d843a99`. `origin/main` is still `87d9d9ca22919f89b85996dceffe478395939e0e`. Pages on that repo were not touched.
+
+`BookVizion-Library` `main` is `17fa6d9`. Same `channel.json` and four-book catalog. Only `index.html` changed. Live https://mydigitalstudioz.github.io/BookVizion-Library/
+
+Browser key probe of that URL: two rows (Helping Paws, Marmalade, Accidental Journey / Santa). Down moved the gold outline to The Night I Met Santa. Up returned it to Harlow's Helping Paws. Enter opened Helping Paws. Console errors on the library shelf: 0. After the book opened, Helping Paws logged one 404 for `images/pages-data.js` (that request is on the book site).
+
+Stable probed again: https://mydigitalstudioz.github.io/3D-Flip-BookVizon/ still 8 books, same order, stamp `v13.65 · Build 2026-11-12 13:55`, no row-focus script, 0 console errors. The BookVizion landing-page repo was not touched.
+
+### Wrapper 1.0.1
+
+Repo `MyDigitalStudioz/BookVizion-TV`, commit `9433254`, tag `v1.0.1`. Package `com.digitalstudioz.bookvizion`, versionName `1.0.1`, versionCode `2`. Same JDK 21, SDK, Gradle 8.13, and in-place lab signer (CN=JBeatz Lab, O=JonBeatz, C=US). The keystore was not copied and is not in the repo.
+
+- Menu (`KEYCODE_MENU`) opens the native settings panel.
+- The gear is a focusable control. Up from the top shelf row lands on it (gold ring). Down returns to the shelf.
+- In the panel, Up/Down move focus and Select activates. Focus landed on the channel radios, Refresh content, and Check for updates. Choosing Stable closed the panel and reloaded that shelf.
+- While a channel reloads, the cozy-library wallpaper stays up. The shelf then replaces it. No blank beige screen in the captures.
+- APK (gitignored, on the release): `dist/BookVizion-TV-1.0.1.apk`, 654230 bytes, SHA-256 `42BBEF42BA7230F18B4E243A6B72F59739B613E95ADFB49FE069B912BA8FBC0A`.
+- `version.json` on `main`: `latestVersionCode` 2, apkUrl `https://github.com/MyDigitalStudioz/BookVizion-TV/releases/download/v1.0.1/BookVizion-TV-1.0.1.apk`.
+
+### Update offer, then the stick
+
+The stick was still on 1.0.0. Settings → Check for updates showed "Version 2 is available." and focused Download update. Select opened the system resolver "Open with Silk Browser". Just Once opened Silk to a blank github.com page. versionName stayed 1.0.0. The offer did not install the package.
+
+Fallback: `adb install -r` of that APK. Success. versionName `1.0.1`, versionCode 2. That is the path that shipped it.
+
+On 1.0.1, remote only:
+
+- Menu opened settings. About read BookVizion 1.0.1. Check for updates: "You're up to date."
+- Channel Stable: the 8-book shelf, stamp v13.65. Channel Full: the four family books, footer "4 books".
+- From the Full shelf, Down moved the gold outline to The Night I Met Santa on the second row. Up returned it to Harlow's Helping Paws. Log: `key down move`.
+- Right moved to Marmalade. Select opened it. Log: `key select open`, then `hardcover|Hardcover|sheets=18|perspective=1600px`.
+- Two Right presses turned pages. The counter went from Page 8–9 of 36 (the book site's saved place) to Page 12–13 of 36. Log: `key right turn` twice.
+
+The stick was left in the app on that Marmalade spread. The app was not uninstalled. Screenshots (not committed) are in `notes/wrapper-caps-2026-12-02/` from `22-offer-silk.png` through `36-marmalade-turned.png`.
