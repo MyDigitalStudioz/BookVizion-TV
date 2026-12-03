@@ -126,3 +126,27 @@ On 1.0.1, remote only:
 - Two Right presses turned pages. The counter went from Page 8–9 of 36 (the book site's saved place) to Page 12–13 of 36. Log: `key right turn` twice.
 
 The stick was left in the app on that Marmalade spread. The app was not uninstalled. Screenshots (not committed) are in `notes/wrapper-caps-2026-12-02/` from `22-offer-silk.png` through `36-marmalade-turned.png`.
+
+## Continuation — 1.0.2 install hand-off (2026-12-03)
+
+Delivery only. No shelf or engine change. `3D-Flip-BookVizon` main and BookVizion-Library were not touched.
+
+Repo `MyDigitalStudioz/BookVizion-TV`, commit `169e436`, tag `v1.0.2`. versionName `1.0.2`, versionCode `3`. Same toolchain and in-place lab signer. The keystore is not in the repo.
+
+- Download update no longer opens a browser. It downloads the APK into app storage and hands that file to the system package installer. `REQUEST_INSTALL_PACKAGES` is declared. If the unknown-apps grant is missing, the app opens the system screen for BookVizion and continues when the user comes back.
+- The version check is unchanged: `version.json`, "You're up to date" when current, the offer when newer.
+- APK on the release: `dist/BookVizion-TV-1.0.2.apk`, 660662 bytes, SHA-256 `E98B66A3789088E2804680A1B04025563ACF5EFCBEB07B758EB137CDCA6A267D`.
+- `version.json` on `main`: `latestVersionCode` 3, apkUrl `https://github.com/MyDigitalStudioz/BookVizion-TV/releases/download/v1.0.2/BookVizion-TV-1.0.2.apk`.
+
+### Stick test — stopped
+
+Closet stick only, `192.168.0.222:5555`, still running 1.0.1 (versionCode 2). Key events only. No `adb install`.
+
+- Menu opened settings. About read BookVizion 1.0.1. Full was focused.
+- Down, Down, Select on Check for updates. The panel said "Version 3 is available." and focused Download update.
+- Select on Download update did not download inside the app. The system resolver came up: "Open with Silk Browser", buttons JUST ONCE and ALWAYS, plus "Use a different app" (Amazon Music was listed). That is the same browser hand-off 1.0.1 already had.
+- Back dismissed the resolver. No choice was made. Silk did not open. The package installer never appeared. versionName stayed 1.0.1.
+
+The new download code is inside the 1.0.2 APK. The stick is still running 1.0.1, whose Download button opens the URL in a browser. Installing 1.0.2 would have required `adb install`, which this test does not allow. The stick was left on 1.0.1, in the app.
+
+Prompts a person would have had to answer on this path: the "Open with Silk Browser" resolver (JUST ONCE or ALWAYS). Neither was pressed.
