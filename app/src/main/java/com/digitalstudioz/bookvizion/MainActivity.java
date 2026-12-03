@@ -47,6 +47,14 @@ public class MainActivity extends android.app.Activity {
     private static final String VERSION_URL = "https://raw.githubusercontent.com/MyDigitalStudioz/BookVizion-TV/main/version.json";
     private static final String INSTALLER_PACKAGE = "com.android.packageinstaller";
 
+    private static final String HEADER_SETTINGS =
+            "(function(){var b=document.getElementById('tvSettingsBtn');"
+                    + "if(!b||!b.classList.contains('tv-focus'))return 'no';"
+                    + "if(!document.body.classList.contains('shelf-open'))return 'no';"
+                    + "var root=document.documentElement;"
+                    + "if(root.classList.contains('tv-panel')||root.classList.contains('tv-exit'))return 'no';"
+                    + "return 'settings';})()";
+
     private static final String EXIT_BRIDGE =
             "(function(){"
                     + "if(window.__bvExitBridge)return;"
@@ -105,7 +113,11 @@ public class MainActivity extends android.app.Activity {
         configureWebView();
         offlineRetry.setOnClickListener(v -> retryChannel());
         gear.setOnClickListener(v -> openSettings());
-        gear.setOnFocusChangeListener((v, hasFocus) -> v.setAlpha(hasFocus ? 1f : 0.72f));
+        gear.setOnFocusChangeListener((v, hasFocus) -> {
+            v.setAlpha(hasFocus ? 1f : 0.72f);
+            v.setScaleX(hasFocus ? 1.12f : 1f);
+            v.setScaleY(hasFocus ? 1.12f : 1f);
+        });
         beginCoveredLoad(this::loadChannel);
     }
 
@@ -280,6 +292,13 @@ public class MainActivity extends android.app.Activity {
                 || code == KeyEvent.KEYCODE_BACK;
         if (!remote) return super.dispatchKeyEvent(event);
         if (libraryPage() && !gear.hasFocus() && pageKeyName(code) != null) {
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT
+                    && event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getRepeatCount() == 0) {
+                webView.evaluateJavascript(HEADER_SETTINGS, value -> {
+                    if ("settings".equals(unquote(value))) runOnUiThread(this::focusGear);
+                });
+            }
             if (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP) {
                 dispatchPageKey(event);
             }
@@ -289,6 +308,15 @@ public class MainActivity extends android.app.Activity {
         if (gear.hasFocus()) {
             if (isSelectKey(code)) {
                 openSettings();
+                return true;
+            }
+            if (libraryPage() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK)) {
+                restorePageSettings();
+                return true;
+            }
+            if (libraryPage() && code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                webView.requestFocus();
+                dispatchPageKeyName("ArrowDown", false, false);
                 return true;
             }
             if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_BACK) {
@@ -360,11 +388,27 @@ public class MainActivity extends android.app.Activity {
         }
     }
 
+    private void focusGear() {
+        webView.evaluateJavascript(
+                "(function(){var b=document.getElementById('tvSettingsBtn');if(b)b.classList.remove('tv-focus');})()",
+                value -> gear.requestFocus());
+    }
+
+    private void restorePageSettings() {
+        webView.requestFocus();
+        webView.evaluateJavascript(
+                "(function(){var b=document.getElementById('tvSettingsBtn');if(b)b.classList.add('tv-focus');})()",
+                null);
+    }
+
     private void dispatchPageKey(KeyEvent event) {
         String key = pageKeyName(event.getKeyCode());
         if (key == null) return;
-        String type = event.getAction() == KeyEvent.ACTION_UP ? "keyup" : "keydown";
-        boolean repeat = event.getRepeatCount() > 0;
+        dispatchPageKeyName(key, event.getAction() == KeyEvent.ACTION_UP, event.getRepeatCount() > 0);
+    }
+
+    private void dispatchPageKeyName(String key, boolean up, boolean repeat) {
+        String type = up ? "keyup" : "keydown";
         webView.evaluateJavascript(
                 "(function(){var ev;try{ev=new KeyboardEvent('" + type + "',{key:'" + key
                         + "',bubbles:true,cancelable:true,repeat:" + repeat + "});}"
@@ -463,7 +507,10 @@ public class MainActivity extends android.app.Activity {
         updateStatusView = status;
         download.setOnClickListener(v -> startUpdateDownload(status, download));
         settingsDialog = dialog;
-        dialog.setOnDismissListener(d -> settingsDialog = null);
+        dialog.setOnDismissListener(d -> {
+            settingsDialog = null;
+            if (libraryPage()) restorePageSettings();
+        });
         dialog.show();
         (full.isChecked() ? full : stable).requestFocus();
     }
