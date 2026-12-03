@@ -207,3 +207,38 @@ Closet stick only, `192.168.0.222:5555`, still running 1.0.3 (versionCode 4). Th
 - Back dismissed the resolver. Neither button was pressed. The package installer never appeared. versionName stayed 1.0.3. The panel status read "Confirm the install on the next screen." which is the text 1.0.3 sets after it fires the generic view.
 
 The explicit installer intent is inside the 1.0.4 APK. The stick is still running 1.0.3, whose Download button opens a generic view, and that view is what raises the resolver. Installing 1.0.4 would have required `adb install`, which this test does not allow. The stick was left on 1.0.3, in the app, settings still open.
+
+## Continuation — 1.0.5 resolver proof and the music strip (2026-12-03)
+
+### Stage 1 — resolver fix. Pass.
+
+1a. `adb install -r` of the v1.0.4 release APK, closet stick only. Success. dumpsys versionCode 5, versionName 1.0.4. Menu opened settings. About read BookVizion 1.0.4.
+
+1b. Version bump only. versionName `1.0.5`, versionCode `6`. Commit `0b86c99`, tag `v1.0.5`. Same toolchain and in-place lab signer. APK `dist/BookVizion-TV-1.0.5.apk`, 661110 bytes, SHA-256 `7FE8674039740852052A69CBDED3B42E556E8730094B0D708B31134E07658628`. `version.json` latestVersionCode 6, apkUrl `https://github.com/MyDigitalStudioz/BookVizion-TV/releases/download/v1.0.5/BookVizion-TV-1.0.5.apk`. Release: https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.5
+
+1c. Stick was on 1.0.4. No `adb install` of 1.0.5. The unknown-apps grant was already ON, and that screen did not appear.
+
+- Down, Down, Select on Check for updates. The panel said "Version 6 is available." and focused Download update.
+- Select downloaded inside the app. The next screen was the package installer itself (`com.android.packageinstaller.PackageInstallerActivity`). No "Open with" list.
+- The installer said: "Do you want to install an update to this application? Your existing data will not be lost. It does not require any special access." Focus started on the message. Down focused CANCEL. Right focused INSTALL. Select installed it.
+- "App installed." DONE was focused, with OPEN beside it. Right, then Select on OPEN.
+- Menu opened settings. About read BookVizion 1.0.5. dumpsys versionCode 6.
+- Down, Down, Select on Check for updates: "You're up to date."
+
+The stick was left in the app, on 1.0.5, with that panel open.
+
+### Stage 2 — background music removed from the Full branch. Pass.
+
+`3D-Flip-BookVizon` branch `bookvizion-app-v1` only, commit `c785ceb`. `origin/main` is still `87d9d9ca22919f89b85996dceffe478395939e0e`. Page-turn sound and Read to me stayed. The music controls, the music player, and the embedded music tracks came out. The page-turn path still owns the audio context.
+
+- `index.html` before: 13686189 bytes. After: 6348450 bytes.
+- Published to BookVizion-Library commit `d7743c4`. `channel.json` and the four-book catalog were not changed.
+
+Live Full shelf https://mydigitalstudioz.github.io/BookVizion-Library/ :
+
+- Four books, in order, covers loaded: Harlow's Helping Paws, Marmalade — The Hero, Harlow's Accidental Journey, The Night I Met Santa.
+- Settings opened. The Sound group shows Page-turn sound, Turn effect, and Turn volume. No music control. Read to me is still in the panel. Shelf console errors: 0.
+- Each book opened and one page turned. Helping Paws Page 8–9 of 36 → 10–11. Marmalade Page 4–5 of 36 → 6–7. Accidental Journey Page 4–5 of 60 → 6–7. Santa Page 4–5 of 36 → 6–7.
+- Those book sites still log the known 404s: `images/pages-data.js` on Helping Paws and Marmalade, and `shelf/santa/00.jpg` on Santa. Those requests are not on the library shelf.
+
+Live Stable https://mydigitalstudioz.github.io/3D-Flip-BookVizon/ : 8 books, same order, stamp v13.65, Background music still in the settings panel, shelf console errors 0.
