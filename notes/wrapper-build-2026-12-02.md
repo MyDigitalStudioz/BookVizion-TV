@@ -242,3 +242,31 @@ Live Full shelf https://mydigitalstudioz.github.io/BookVizion-Library/ :
 - Those book sites still log the known 404s: `images/pages-data.js` on Helping Paws and Marmalade, and `shelf/santa/00.jpg` on Santa. Those requests are not on the library shelf.
 
 Live Stable https://mydigitalstudioz.github.io/3D-Flip-BookVizon/ : 8 books, same order, stamp v13.65, Background music still in the settings panel, shelf console errors 0.
+
+## Continuation — 2026-12-03 evening
+
+Stable `3D-Flip-BookVizon` `main` and the landing repo were not touched. `catalog.json` and `channel.json` on the Library repo were not changed after the Full shelf publish.
+
+### Wrapper
+
+| Version | Code | Code commit | Tag | Updater commit |
+|---|---|---|---|---|
+| 1.0.6 | 7 | `aa93af2` | v1.0.6 | `5cffc96` |
+| 1.0.7 | 8 | `12859be` | v1.0.7 | `39e3ca5` |
+| 1.0.8 | 9 | `a0e34b0` | v1.0.8 | `0a68301` |
+
+- 1.0.6: on the Library page, Menu opens the page settings. On Stable, Menu still opens the wrapper dialog.
+- 1.0.7: from the books, Up lands on the page SETTINGS button. Right, while that button has `tv-focus`, moves focus to the corner gear. Select opens the wrapper dialog. The Library repo was not changed for this.
+- 1.0.8: the launcher icon and the Fire TV banner the build uses are the charcoal v2 art. The navy masters in `assets/graphics/` stay untracked. Release https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.8 . APK 651,895 bytes, SHA-256 `6561320F1E21610F48D62C21B63ADFB8835F0BDA60EDB0379E259830EA67CDD2`. The closet stick updated itself from 1.0.7. No resolver. No `adb install`.
+- 1.0.7 release APK was 669,875 bytes, SHA-256 `F9BA8513043C4FCF83A6FA860BF290BBB49C3A56B63D0CEB6210B64B29B71BD0`.
+
+### Library page
+
+Live Full shelf https://mydigitalstudioz.github.io/BookVizion-Library/ . `main` is `f18a5a9`.
+
+- `8554d6c` TV shell. `fac5460` panel Back, header icon, solid SETTINGS button.
+- `2049ad0` adds Wooden Shelves and Storybook Shelves. Default stays Cozy Library. Both header tiles use the charcoal icon.
+- `17e3804` puts SETTINGS on the wordmark line. The header is one row. Icon 48px, wordmark 34.5px, button 24px, centered on the wordmark's cap height. The settings panel header is unchanged.
+- `f18a5a9` puts the book row back at the pre-tuck height. At 1920×1080 the focused cover starts at 413px. The caption under the book moves with it.
+
+The closet stick's WebView kept the raised shelf after a relaunch. Refresh content in the wrapper dialog loaded `f18a5a9`. The stick was left on Full, Cozy Library, shelf up, ring on Harlow's Helping Paws. About read BookVizion 1.0.8.
