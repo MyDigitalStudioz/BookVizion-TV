@@ -2,7 +2,7 @@
 
 Fire TV wrapper for the BookVizion shelves. Package `com.digitalstudioz.bookvizion`.
 
-Current release is [v1.0.8](https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.8) (versionCode 9). The tag sits on `a0e34b0`. `version.json` on `main` (`0a68301`) points at that APK.
+Current release is [v1.0.9](https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.9) (versionCode 10). The tag sits on `c88bd91`. `version.json` on `main` (`6c5abc6`) points at that APK. 1.0.9 adds the native charcoal loading screen (gold icon, wordmark, spinner) that crossfades to the shelf when the Full page reports it is ready.
 
 - Stable, the fresh-install channel: https://mydigitalstudioz.github.io/3D-Flip-BookVizon/
 - Full: https://mydigitalstudioz.github.io/BookVizion-Library/

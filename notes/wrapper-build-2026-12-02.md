@@ -270,3 +270,23 @@ Live Full shelf https://mydigitalstudioz.github.io/BookVizion-Library/ . `main` 
 - `f18a5a9` puts the book row back at the pre-tuck height. At 1920×1080 the focused cover starts at 413px. The caption under the book moves with it.
 
 The closet stick's WebView kept the raised shelf after a relaunch. Refresh content in the wrapper dialog loaded `f18a5a9`. The stick was left on Full, Cozy Library, shelf up, ring on Harlow's Helping Paws. About read BookVizion 1.0.8.
+
+## Continuation — 2026-12-08 (fix batch from the hands-on walkthrough)
+
+Prompt saved as `notes/bookvizion-fix-batch-prompt-2026-12-08.md`. Target: the closet stick only, 192.168.0.223. Evidence: `D:\Hermes\work\bv-2026-12-08\shots` and `...\launch`. The stick's app data was never cleared. The wrapper's Refresh content (HTTP cache only) was used three times.
+
+### Wrapper 1.0.9 (code 10)
+
+Code commit `c88bd91`, tag `v1.0.9`, updater commit `6c5abc6`. APK 504,931 bytes, SHA-256 `D52F60A19D6154D785973EA233E33E17406D10259194B871D74F8B6A228217FD`, same lab signer (`f6a9e8dd…ecdac8`). The closet stick updated itself from 1.0.8 through gear, Check for updates, Download update, package installer (channel Full). No `adb install`.
+
+- Native loading screen: charcoal `#161310`, gold icon, "BookVizion" wordmark, gold spinner, 420 ms crossfade. Window background is charcoal.
+- `PageBridge.shelfReady()`: on channel Full the veil stays until the page signals the shelf and its covers are up. The paint poll is only a safety net (14 s after the shelf paints, 60 s overall). Stable keeps the old paint-poll behaviour.
+- `PageBridge.focusGear()` and the gear's Left/Back/Down now ask the page (`__bvGearReturn`) first, so the reader chrome row (magnifier, Bookshelf button, gear) is one D-pad path.
+
+### Library page (`MyDigitalStudioz/BookVizion-Library`, main `df91378`)
+
+`79a8580` cover URL versioned, dim 0–100, single pages kept centred. `94ad95e` dim applies. `5e11b4d` 3D shelf. `f0d3842` reader chrome on the D-pad. `4902f22` and `9c8fe0f` cold launch. `df91378` page focus released after the gear hands focus back.
+
+### Cold launch on the stick (force-stop, launch, shelf visible)
+
+Before (1.0.8, old page): about 19.5 s and 23 s of empty blurred backdrop. After (1.0.9, new page): the loading screen is up from the first frame and the shelf is visible 5.0 to 5.5 s after launch with a warm HTTP cache. The first two launches after the update, which re-fetched the changed files, took 8.75 s and 7.5 s.
