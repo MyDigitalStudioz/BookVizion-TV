@@ -10,28 +10,32 @@
         android:layout_height="match_parent"
         android:focusable="true" />
 
-    <LinearLayout
+    <RelativeLayout
         android:id="@+id/loadingVeil"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@color/loading_charcoal"
         android:clickable="false"
         android:focusable="false"
-        android:gravity="center"
-        android:importantForAccessibility="no"
-        android:orientation="vertical">
+        android:importantForAccessibility="no">
 
+        <!-- The icon sits dead centre, exactly where the window background draws it, so the veil takes over from the very first frame with nothing moving. -->
         <ImageView
+            android:id="@+id/veilIcon"
             android:layout_width="128dp"
             android:layout_height="128dp"
+            android:layout_centerInParent="true"
             android:contentDescription="@null"
             android:importantForAccessibility="no"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_launcher_foreground" />
 
         <TextView
+            android:id="@+id/veilWord"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_below="@id/veilIcon"
+            android:layout_centerHorizontal="true"
             android:layout_marginTop="18dp"
             android:fontFamily="serif"
             android:importantForAccessibility="no"
@@ -44,11 +48,13 @@
             style="?android:attr/progressBarStyleLarge"
             android:layout_width="40dp"
             android:layout_height="40dp"
+            android:layout_below="@id/veilWord"
+            android:layout_centerHorizontal="true"
             android:layout_marginTop="28dp"
             android:importantForAccessibility="no"
             android:indeterminate="true"
             android:indeterminateTint="@color/gold" />
-    </LinearLayout>
+    </RelativeLayout>
 
     <LinearLayout
         android:id="@+id/offline"
