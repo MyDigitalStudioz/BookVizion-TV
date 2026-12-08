@@ -24,6 +24,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.RadioButton;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -75,6 +77,7 @@ public class MainActivity extends android.app.Activity {
     private Dialog settingsDialog;
     private boolean coverLoad;
     private int paintTries;
+    private int paintedSeen;
     private String pendingApkUrl = "";
     private File pendingApkFile;
     private TextView updateStatusView;
@@ -87,7 +90,17 @@ public class MainActivity extends android.app.Activity {
         public void run() {
             if (!coverLoad) return;
             act("painted", value -> {
-                if ("yes".equals(unquote(value))) {
+                boolean painted = "yes".equals(unquote(value));
+                if (isFullChannel()) {
+                    /* Full: the page tells us when the shelf and its covers are up (shelfReady). The poll is only a safety net:
+                       hide once the shelf has been painted for ~14 s with no signal (an older cached page), or after 60 s regardless. */
+                    if (painted) paintedSeen++;
+                    boolean give = paintedSeen > 56 || paintTries++ > 240;
+                    if (give) hideVeil();
+                    else handler.postDelayed(paintPoll, 250);
+                    return;
+                }
+                if (painted) {
                     hideVeil();
                 } else if (paintTries++ < 40) {
                     handler.postDelayed(paintPoll, 250);
@@ -143,7 +156,7 @@ public class MainActivity extends android.app.Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 mainFrameFailed = false;
                 if (coverLoad) {
-                    loadingVeil.setVisibility(View.VISIBLE);
+                    veilOn();
                     handler.removeCallbacks(paintPoll);
                 }
             }
@@ -169,7 +182,7 @@ public class MainActivity extends android.app.Activity {
                 if (mainFrameFailed) {
                     coverLoad = false;
                     handler.removeCallbacks(paintPoll);
-                    loadingVeil.setVisibility(View.GONE);
+                    veilOff(false);
                     return;
                 }
                 if (offline.getVisibility() == View.VISIBLE) hideOffline();
@@ -183,7 +196,11 @@ public class MainActivity extends android.app.Activity {
     }
 
     private String channelUrl() {
-        return "full".equals(prefs().getString(KEY_CHANNEL, "stable")) ? FULL : STABLE;
+        return isFullChannel() ? FULL : STABLE;
+    }
+
+    private boolean isFullChannel() {
+        return "full".equals(prefs().getString(KEY_CHANNEL, "stable"));
     }
 
     private SharedPreferences prefs() {
@@ -224,15 +241,47 @@ public class MainActivity extends android.app.Activity {
     private void showVeil() {
         coverLoad = true;
         paintTries = 0;
-        loadingVeil.setVisibility(View.VISIBLE);
+        paintedSeen = 0;
+        veilOn();
         loadingVeil.bringToFront();
         gear.bringToFront();
+    }
+
+    private void veilOn() {
+        loadingVeil.animate().cancel();
+        loadingVeil.setAlpha(1f);
+        loadingVeil.setVisibility(View.VISIBLE);
+    }
+
+    private void veilOff(boolean fade) {
+        loadingVeil.animate().cancel();
+        if (!fade || loadingVeil.getVisibility() != View.VISIBLE) {
+            loadingVeil.setVisibility(View.GONE);
+            loadingVeil.setAlpha(1f);
+            return;
+        }
+        loadingVeil.animate().alpha(0f).setDuration(420).setListener(new AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                loadingVeil.animate().setListener(null);
+                if (cancelled) return;
+                loadingVeil.setVisibility(View.GONE);
+                loadingVeil.setAlpha(1f);
+            }
+        });
     }
 
     private void hideVeil() {
         coverLoad = false;
         handler.removeCallbacks(paintPoll);
-        loadingVeil.setVisibility(View.GONE);
+        veilOff(true);
         if (offline.getVisibility() == View.VISIBLE) return;
         if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
             webView.requestFocus();
@@ -310,13 +359,9 @@ public class MainActivity extends android.app.Activity {
                 openSettings();
                 return true;
             }
-            if (libraryPage() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK)) {
-                restorePageSettings();
-                return true;
-            }
-            if (libraryPage() && code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                webView.requestFocus();
-                dispatchPageKeyName("ArrowDown", false, false);
+            if (libraryPage() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK
+                    || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                gearLeave(code);
                 return true;
             }
             if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_BACK) {
@@ -388,6 +433,23 @@ public class MainActivity extends android.app.Activity {
         }
     }
 
+    /* Focus is on the native gear and the Library page is up. In the reader the page owns the return path (its chrome ring);
+       on the shelf (or an older page) fall back to the original behaviour. */
+    private void gearLeave(int code) {
+        String how = code == KeyEvent.KEYCODE_DPAD_LEFT ? "left" : code == KeyEvent.KEYCODE_BACK ? "back" : "down";
+        webView.requestFocus();
+        webView.evaluateJavascript(
+                "(function(){try{return window.__bvGearReturn?window.__bvGearReturn('" + how + "'):'no';}catch(e){return 'no';}})()",
+                value -> {
+                    if ("yes".equals(unquote(value))) return;
+                    if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        dispatchPageKeyName("ArrowDown", false, false);
+                    } else {
+                        restorePageSettings();
+                    }
+                });
+    }
+
     private void focusGear() {
         webView.evaluateJavascript(
                 "(function(){var b=document.getElementById('tvSettingsBtn');if(b)b.classList.remove('tv-focus');})()",
@@ -430,7 +492,7 @@ public class MainActivity extends android.app.Activity {
     private void showOffline() {
         coverLoad = false;
         handler.removeCallbacks(paintPoll);
-        loadingVeil.setVisibility(View.GONE);
+        veilOff(false);
         offline.setVisibility(View.VISIBLE);
         offline.bringToFront();
         gear.bringToFront();
@@ -719,6 +781,23 @@ public class MainActivity extends android.app.Activity {
     }
 
     private final class PageBridge {
+        /* Library 2026-12-08+: the shelf and its covers are on screen. Ends the native loading screen on the Full channel. */
+        @android.webkit.JavascriptInterface
+        public void shelfReady() {
+            runOnUiThread(() -> {
+                if (isFinishing() || !coverLoad || !isFullChannel()) return;
+                hideVeil();
+            });
+        }
+
+        /* The reader's chrome row walked Right past the Bookshelf button: hand focus to the native gear. */
+        @android.webkit.JavascriptInterface
+        public void focusGear() {
+            runOnUiThread(() -> {
+                if (!isFinishing()) gear.requestFocus();
+            });
+        }
+
         @android.webkit.JavascriptInterface
         public void exit() {
             runOnUiThread(() -> {

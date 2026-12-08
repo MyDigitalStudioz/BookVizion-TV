@@ -10,16 +10,45 @@
         android:layout_height="match_parent"
         android:focusable="true" />
 
-    <ImageView
+    <LinearLayout
         android:id="@+id/loadingVeil"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@color/loading_charcoal"
         android:clickable="false"
-        android:contentDescription="@null"
         android:focusable="false"
+        android:gravity="center"
         android:importantForAccessibility="no"
-        android:scaleType="centerCrop"
-        android:src="@drawable/splash_bg" />
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="128dp"
+            android:layout_height="128dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_launcher_foreground" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:fontFamily="serif"
+            android:importantForAccessibility="no"
+            android:letterSpacing="0.06"
+            android:text="BookVizion"
+            android:textColor="@color/gold"
+            android:textSize="40sp" />
+
+        <ProgressBar
+            style="?android:attr/progressBarStyleLarge"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginTop="28dp"
+            android:importantForAccessibility="no"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/gold" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/offline"
