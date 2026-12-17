@@ -200,7 +200,7 @@ public class MainActivity extends android.app.Activity {
     }
 
     private boolean isFullChannel() {
-        return "full".equals(prefs().getString(KEY_CHANNEL, "stable"));
+        return "full".equals(prefs().getString(KEY_CHANNEL, "full"));
     }
 
     private SharedPreferences prefs() {
@@ -538,7 +538,7 @@ public class MainActivity extends android.app.Activity {
         TextView about = dialog.findViewById(R.id.aboutText);
         Button download = dialog.findViewById(R.id.downloadBtn);
         about.setText("BookVizion " + versionName());
-        if ("full".equals(prefs().getString(KEY_CHANNEL, "stable"))) full.setChecked(true);
+        if ("full".equals(prefs().getString(KEY_CHANNEL, "full"))) full.setChecked(true);
         else stable.setChecked(true);
         View.OnKeyListener moveFocus = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return false;
