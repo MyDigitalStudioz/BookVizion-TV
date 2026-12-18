@@ -13,16 +13,19 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -45,7 +48,7 @@ public class MainActivity extends android.app.Activity {
     private static final String PREFS = "bookvizion";
     private static final String KEY_CHANNEL = "channel";
     private static final String STABLE = "https://mydigitalstudioz.github.io/3D-Flip-BookVizon/";
-    private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/";
+    private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/?app=14";
     private static final String VERSION_URL = "https://raw.githubusercontent.com/MyDigitalStudioz/BookVizion-TV/main/version.json";
     private static final String INSTALLER_PACKAGE = "com.android.packageinstaller";
 
@@ -71,6 +74,11 @@ public class MainActivity extends android.app.Activity {
     private WebView webView;
     private View gear;
     private View loadingVeil;
+    private View loadStack;
+    private ProgressBar loadBar;
+    private TextView loadPercent;
+    private int shownProgress;
+    private long loadStartedAt;
     private View offline;
     private View offlineRetry;
     private String remoteJs = "";
@@ -120,6 +128,10 @@ public class MainActivity extends android.app.Activity {
         webView = findViewById(R.id.web);
         gear = findViewById(R.id.gear);
         loadingVeil = findViewById(R.id.loadingVeil);
+        loadStack = findViewById(R.id.loadStack);
+        loadBar = findViewById(R.id.loadBar);
+        loadPercent = findViewById(R.id.loadPercent);
+        placeLoader();
         offline = findViewById(R.id.offline);
         offlineRetry = findViewById(R.id.offlineRetry);
         remoteJs = readAsset("remote.js");
@@ -144,6 +156,12 @@ public class MainActivity extends android.app.Activity {
         settings.setLoadWithOverviewMode(true);
         webView.setBackgroundColor(Color.TRANSPARENT);
         webView.addJavascriptInterface(new PageBridge(), "BookVizionAndroid");
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (coverLoad) setLoadProgress(newProgress);
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -157,6 +175,7 @@ public class MainActivity extends android.app.Activity {
                 mainFrameFailed = false;
                 if (coverLoad) {
                     veilOn();
+                    resetLoadProgress();
                     handler.removeCallbacks(paintPoll);
                 }
             }
@@ -242,9 +261,43 @@ public class MainActivity extends android.app.Activity {
         coverLoad = true;
         paintTries = 0;
         paintedSeen = 0;
+        loadStartedAt = SystemClock.elapsedRealtime();
+        resetLoadProgress();
         veilOn();
         loadingVeil.bringToFront();
-        gear.bringToFront();
+        Log.i(TAG, "BVLOAD start");
+    }
+
+    /* The mock's bar is 41.1% of the width and sits just above the bottom edge. Fractions, so a 1080p stick and a 720p stick match the plate. */
+    private void placeLoader() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        int h = dm.heightPixels;
+        android.view.ViewGroup.MarginLayoutParams bar = (android.view.ViewGroup.MarginLayoutParams) loadBar.getLayoutParams();
+        bar.width = Math.round(w * 0.411f);
+        bar.topMargin = Math.round(h * 0.016f);
+        loadBar.setLayoutParams(bar);
+        View caption = findViewById(R.id.loadCaption);
+        android.view.ViewGroup.MarginLayoutParams cap = (android.view.ViewGroup.MarginLayoutParams) caption.getLayoutParams();
+        cap.topMargin = Math.round(h * 0.018f);
+        caption.setLayoutParams(cap);
+        loadStack.setPadding(0, 0, 0, Math.round(h * 0.042f));
+    }
+
+    private void resetLoadProgress() {
+        shownProgress = 0;
+        if (loadBar != null) loadBar.setProgress(0);
+        if (loadPercent != null) loadPercent.setText("LOADING... 0%");
+    }
+
+    /* WebView progress fills the bar up to 92. 100 is only the shelf-ready handoff, so a finished document is not treated as a painted shelf. */
+    private void setLoadProgress(int pct) {
+        int next = Math.max(0, Math.min(pct, 100));
+        if (coverLoad) next = Math.min(next, 92);
+        if (next < shownProgress) return;
+        shownProgress = next;
+        if (loadBar != null) loadBar.setProgress(shownProgress);
+        if (loadPercent != null) loadPercent.setText("LOADING... " + shownProgress + "%");
     }
 
     private void veilOn() {
@@ -279,8 +332,11 @@ public class MainActivity extends android.app.Activity {
     }
 
     private void hideVeil() {
+        if (!coverLoad) return;
         coverLoad = false;
         handler.removeCallbacks(paintPoll);
+        setLoadProgress(100);
+        Log.i(TAG, "BVLOAD ready " + (SystemClock.elapsedRealtime() - loadStartedAt) + "ms");
         veilOff(true);
         if (offline.getVisibility() == View.VISIBLE) return;
         if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
@@ -328,6 +384,14 @@ public class MainActivity extends android.app.Activity {
         if (settingsDialog != null && settingsDialog.isShowing()) {
             if (settingsDialog.dispatchKeyEvent(event)) return true;
             return super.dispatchKeyEvent(event);
+        }
+        if (coverLoad && loadingVeil.getVisibility() == View.VISIBLE) {
+            if (code == KeyEvent.KEYCODE_BACK
+                    && event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getRepeatCount() == 0) {
+                finish();
+            }
+            return true;
         }
         boolean remote = code == KeyEvent.KEYCODE_DPAD_LEFT
                 || code == KeyEvent.KEYCODE_DPAD_RIGHT

@@ -4,4 +4,5 @@
     <string name="offline_title">BookVizion</string>
     <string name="offline_message">Check the connection, then try again.</string>
     <string name="offline_retry">Retry</string>
+    <string name="loading_caption">Preparing your story...</string>
 </resources>

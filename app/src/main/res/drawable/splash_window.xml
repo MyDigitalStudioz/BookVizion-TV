@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The window background shown from the first frame: BookVizion charcoal with the app icon already in
-     place, at exactly the spot and size the loading veil draws it, so the veil takes over without a jump. -->
+<!-- First frame, before the activity layout: the clean splash plate, full screen.
+     The gold bar and the two lines are drawn live on the loading veil, not in this image. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/loading_charcoal" />
-    <item
-        android:width="128dp"
-        android:height="128dp"
-        android:gravity="center">
+    <item>
         <bitmap
             android:gravity="fill"
-            android:src="@drawable/ic_launcher_foreground" />
+            android:src="@drawable/splash_art" />
     </item>
 </layer-list>
