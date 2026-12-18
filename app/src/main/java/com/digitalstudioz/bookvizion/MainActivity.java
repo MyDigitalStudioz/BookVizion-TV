@@ -50,7 +50,7 @@ public class MainActivity extends android.app.Activity {
     private static final String KEY_SEEN_CODE = "seenVersionCode";
     private static final String STABLE = "https://mydigitalstudioz.github.io/3D-Flip-BookVizon/";
     /* ?app=<versionCode> splits the WebView HTTP cache from the previous build. GitHub Pages' CDN ignores the query string, so this does not refresh the edge cache. The first launch after a versionCode change clears the WebView cache once before this load. */
-    private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/?app=15";
+    private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/?app=16";
     private static final String VERSION_URL = "https://raw.githubusercontent.com/MyDigitalStudioz/BookVizion-TV/main/version.json";
     private static final String INSTALLER_PACKAGE = "com.android.packageinstaller";
 
@@ -164,6 +164,14 @@ public class MainActivity extends android.app.Activity {
             public void onProgressChanged(WebView view, int newProgress) {
                 if (coverLoad) setLoadProgress(newProgress);
             }
+
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                if (message != null && message.message() != null && message.message().startsWith("BVFOLD ")) {
+                    Log.i(TAG, message.message());
+                }
+                return super.onConsoleMessage(message);
+            }
         });
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -177,6 +185,7 @@ public class MainActivity extends android.app.Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 Log.i(TAG, "page " + url);
                 mainFrameFailed = false;
+                injectAppVersion();
                 if (coverLoad) {
                     veilOn();
                     resetLoadProgress();
@@ -210,6 +219,11 @@ public class MainActivity extends android.app.Activity {
                     return;
                 }
                 if (offline.getVisibility() == View.VISIBLE) hideOffline();
+                if (url != null && url.contains("bv=")) {
+                    view.evaluateJavascript(
+                            "(function(){try{var n=performance.getEntriesByType('navigation')[0];return n?JSON.stringify({name:n.name,type:n.type,transferSize:n.transferSize,encodedBodySize:n.encodedBodySize,decodedBodySize:n.decodedBodySize,duration:Math.round(n.duration)}):'none';}catch(e){return 'err';}})()",
+                            val -> Log.i(TAG, "refresh-nav " + unquote(val)));
+                }
                 act("mode", value -> Log.i(TAG, "reader " + unquote(value)));
                 if (coverLoad) schedulePaintPoll();
                 else if (!gear.hasFocus() && (settingsDialog == null || !settingsDialog.isShowing())) {
@@ -567,7 +581,13 @@ public class MainActivity extends android.app.Activity {
         webView.evaluateJavascript("window.dispatchEvent(new Event('bookvizion-menu'))", null);
     }
 
+    private void injectAppVersion() {
+        String ver = versionName().replace("\\", "\\\\").replace("'", "\\'");
+        webView.evaluateJavascript("window.__bvAppVersion='" + ver + "';", null);
+    }
+
     private void installExitBridge() {
+        injectAppVersion();
         webView.evaluateJavascript(EXIT_BRIDGE, null);
     }
 
@@ -647,7 +667,9 @@ public class MainActivity extends android.app.Activity {
                 webView.clearCache(true);
                 webView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
                 /* A new query misses the WebView cache even if clearCache has not finished. Pages ignores the query, so this is the edge's current Library. */
-                String bust = channelUrl() + "&bv=" + System.currentTimeMillis();
+                String base = channelUrl();
+                String bust = base + (base.contains("?") ? "&bv=" : "?bv=") + System.currentTimeMillis();
+                Log.i(TAG, "refresh " + bust);
                 webView.post(() -> webView.loadUrl(bust));
             });
         });
@@ -892,6 +914,11 @@ public class MainActivity extends android.app.Activity {
             runOnUiThread(() -> {
                 if (!isFinishing()) gear.requestFocus();
             });
+        }
+
+        @android.webkit.JavascriptInterface
+        public String getVersionName() {
+            return versionName();
         }
 
         @android.webkit.JavascriptInterface
