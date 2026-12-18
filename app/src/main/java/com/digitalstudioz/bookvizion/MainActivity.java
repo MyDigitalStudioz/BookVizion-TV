@@ -47,8 +47,10 @@ public class MainActivity extends android.app.Activity {
     private static final String TAG = "BookVizion";
     private static final String PREFS = "bookvizion";
     private static final String KEY_CHANNEL = "channel";
+    private static final String KEY_SEEN_CODE = "seenVersionCode";
     private static final String STABLE = "https://mydigitalstudioz.github.io/3D-Flip-BookVizon/";
-    private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/?app=14";
+    /* ?app=<versionCode> splits the WebView HTTP cache from the previous build. GitHub Pages' CDN ignores the query string, so this does not refresh the edge cache. The first launch after a versionCode change clears the WebView cache once before this load. */
+    private static final String FULL = "https://mydigitalstudioz.github.io/BookVizion-Library/?app=15";
     private static final String VERSION_URL = "https://raw.githubusercontent.com/MyDigitalStudioz/BookVizion-TV/main/version.json";
     private static final String INSTALLER_PACKAGE = "com.android.packageinstaller";
 
@@ -136,6 +138,7 @@ public class MainActivity extends android.app.Activity {
         offlineRetry = findViewById(R.id.offlineRetry);
         remoteJs = readAsset("remote.js");
         configureWebView();
+        clearWebViewCacheOnVersionChange();
         offlineRetry.setOnClickListener(v -> retryChannel());
         gear.setOnClickListener(v -> openSettings());
         gear.setOnFocusChangeListener((v, hasFocus) -> {
@@ -172,6 +175,7 @@ public class MainActivity extends android.app.Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                Log.i(TAG, "page " + url);
                 mainFrameFailed = false;
                 if (coverLoad) {
                     veilOn();
@@ -241,6 +245,19 @@ public class MainActivity extends android.app.Activity {
         if (path.endsWith("/index.html")) path = path.substring(0, path.length() - "index.html".length());
         if (!path.endsWith("/")) path = path + "/";
         return path;
+    }
+
+    /* Once per versionCode, before the first load. Later launches in this version keep the WebView cache. Does not clear DOM storage, so a saved channel and reading place stay. */
+    private void clearWebViewCacheOnVersionChange() {
+        int now = versionCode();
+        int seen = prefs().getInt(KEY_SEEN_CODE, -1);
+        if (seen == now) {
+            Log.i(TAG, "WebView cache kept; seen versionCode " + now);
+            return;
+        }
+        webView.clearCache(true);
+        prefs().edit().putInt(KEY_SEEN_CODE, now).apply();
+        Log.i(TAG, "cleared WebView cache once; versionCode " + seen + " -> " + now);
     }
 
     private void loadChannel() {
@@ -854,7 +871,17 @@ public class MainActivity extends android.app.Activity {
             });
         }
 
-        /* The reader's chrome row walked Right past the Bookshelf button: hand focus to the native gear. */
+        /* Library tv.js: the gear (channel, refresh, updates) is on the shelf only. The reader hides it. */
+        @android.webkit.JavascriptInterface
+        public void setOnShelf(boolean onShelf) {
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                gear.setVisibility(onShelf ? View.VISIBLE : View.GONE);
+                if (!onShelf && gear.hasFocus()) webView.requestFocus();
+            });
+        }
+
+        /* The shelf header walks Right from SETTINGS to the native gear. The reader bar does not. */
         @android.webkit.JavascriptInterface
         public void focusGear() {
             runOnUiThread(() -> {
