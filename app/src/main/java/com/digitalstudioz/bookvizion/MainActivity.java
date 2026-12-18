@@ -201,6 +201,7 @@ public class MainActivity extends android.app.Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                view.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
                 installExitBridge();
                 if (mainFrameFailed) {
                     coverLoad = false;
@@ -642,8 +643,12 @@ public class MainActivity extends android.app.Activity {
         refresh.setOnClickListener(v -> {
             dialog.dismiss();
             beginCoveredLoad(() -> {
+                /* reload() can repaint the page already in memory before clearCache finishes, so a newer Library never arrives. Load the channel URL with the cache bypassed for this one navigation, then onPageFinished puts the cache back. */
                 webView.clearCache(true);
-                webView.reload();
+                webView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+                /* A new query misses the WebView cache even if clearCache has not finished. Pages ignores the query, so this is the edge's current Library. */
+                String bust = channelUrl() + "&bv=" + System.currentTimeMillis();
+                webView.post(() -> webView.loadUrl(bust));
             });
         });
         update.setOnClickListener(v -> checkForUpdates(status, download));
