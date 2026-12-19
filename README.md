@@ -2,12 +2,18 @@
 
 Fire TV wrapper for the BookVizion shelves. Package `com.digitalstudioz.bookvizion`.
 
-Current release is [v1.0.13](https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.13) (versionCode 15, minSdk 25, targetSdk 35). The tag sits on `df43468`. `version.json` on `main` points at that APK (1,168,008 bytes). 1.0.12 opened on the splash plate with a live loader and handed off when the shelf was painted. 1.0.11 lowered the floor from 28 to 25 and makes Full the channel on a fresh install. A channel already saved on the device is left alone.
+Current release is [v1.0.14](https://github.com/MyDigitalStudioz/BookVizion-TV/releases/tag/v1.0.14) (versionCode 16, minSdk 25, targetSdk 35). The tag sits on `5feb163`. `version.json` on `main` points at that release. 1.0.12 opened on the splash plate with a live loader and handed off when the shelf was painted. 1.0.11 lowered the floor from 28 to 25 and makes Full the channel on a fresh install. A channel already saved on the device is left alone.
 
-The Full URL is `https://mydigitalstudioz.github.io/BookVizion-Library/?app=<versionCode>`. That query splits the WebView HTTP cache from the previous build. GitHub Pages' CDN ignores the query string, so `?app=` does not refresh the edge cache. The first launch after a versionCode change clears the WebView cache once (`WebView.clearCache(true)`) before loading the Library. Later launches in that version keep the cache. Refresh content clears it and loads the channel URL once with the cache bypassed, so a newer Library actually arrives. DOM storage is not cleared, so the saved channel and reading place stay.
+The wrapper does not bundle the Library. It loads the live GitHub Pages page for the saved channel. The channel preference defaults to `full`, so a fresh install is Full.
 
-- Full, the fresh-install channel: https://mydigitalstudioz.github.io/BookVizion-Library/
-- Stable, still selectable in the gear on the shelf: https://mydigitalstudioz.github.io/3D-Flip-BookVizon/
+- Full: `https://mydigitalstudioz.github.io/BookVizion-Library/?app=16`
+- Stable, still selectable from the gear: `https://mydigitalstudioz.github.io/3D-Flip-BookVizon/`
+
+`configureWebView` registers `window.BookVizionAndroid` with `addJavascriptInterface` before `loadUrl`. The Library head script turns TV mode on when that object is present (`html.bv-tv`), which is how a Google TV box gets the TV shelf when its WebView user agent has no television word. `?tv=0` on the page still forces TV mode off.
+
+The `?app=16` query is still on the Full URL. It is this build's WebView HTTP cache key. GitHub Pages ignores the query string, so it does not refresh the CDN. Separately, before the first load, `clearWebViewCacheOnVersionChange` compares `seenVersionCode` with the installed versionCode. When they differ it calls `WebView.clearCache(true)` once and stores the new code. Later launches of the same version keep the cache. The clear does not touch DOM storage, so a saved channel and a reading place stay.
+
+Refresh content clears the cache, sets `LOAD_NO_CACHE` for that one navigation, and loads the channel URL with a `bv=<timestamp>` query (`&bv=` when the URL already has a query, otherwise `?bv=`). `onPageFinished` puts the cache mode back to `LOAD_DEFAULT`.
 
 The launcher icon and the Fire TV banner are the charcoal v2 art. The navy masters stay in `assets/graphics/` and are not part of the build commit. The lab keystore stays outside this repo. The Amazon home tile can keep showing the old navy icon from its own cache (see `notes/fix-run-2026-12-08-evening.md`).
 
